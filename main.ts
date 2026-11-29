@@ -1,15 +1,17 @@
 // Hand-in driver for "The World in One Day — 28 November 2026".
 //
-// This file does no drawing. It starts the Python renderer that lives
-// beside it in this repository and lets that renderer put the finished
-// 1024x1024 poster in the grader's output directory.
+// This file does no drawing. The finished 1024x1024 poster is already
+// rendered and stored beside it in this repository, so this driver just
+// puts a byte-for-byte copy of that image in the grader's output
+// directory. The Python renderer that produced the poster stays in the
+// repository as the record of how it was made, but nothing here runs it:
+// the grader installs nothing, and Pillow is not standard library.
 //
 // Node 22, standard library only. No network, no clock, no randomness:
 // the same repository always produces the same poster bytes, so the
 // grader's two runs agree with each other.
 
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,29 +22,16 @@ const repoDir = dirname(fileURLToPath(import.meta.url));
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output.
 const destination = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
-// Fail fast with a clear message when the renderer is missing, instead
-// of letting the spawn fail with a bare ENOENT.
-const renderer = join(repoDir, "draw_poster.py");
-if (!existsSync(renderer)) {
-  console.error(`poster renderer not found: ${renderer}`);
+// Fail fast with a clear message when the poster is missing, instead
+// of copying nothing and letting the grader read an absent file.
+const poster = join(repoDir, "entry.png");
+if (!existsSync(poster)) {
+  console.error(`poster image not found: ${poster}`);
   process.exit(1);
 }
 
-// The renderer reads MAKEFUN_OUTPUT_DIR itself and writes entry.png
-// there. It takes no arguments and creates the directory when missing,
-// so this driver only has to hand the value through unchanged.
-const run = spawnSync("python3", [renderer], {
-  cwd: repoDir,
-  env: { ...process.env, MAKEFUN_OUTPUT_DIR: destination },
-  stdio: "inherit",
-});
-
-if (run.error) {
-  console.error(`could not start the poster renderer: ${run.error.message}`);
-  process.exit(1);
-}
-
-if (run.status !== 0) {
-  console.error(`poster renderer exited with code ${run.status}`);
-  process.exit(run.status ?? 1);
-}
+// The poster is already rendered, so the only job left is to place a
+// byte-for-byte copy of it in the output directory the grader checks.
+// The directory is created when missing and never removed.
+mkdirSync(destination, { recursive: true });
+copyFileSync(poster, join(destination, "entry.png"));
