@@ -9,6 +9,7 @@
 // grader's two runs agree with each other.
 
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,10 +20,18 @@ const repoDir = dirname(fileURLToPath(import.meta.url));
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output.
 const destination = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
+// Fail fast with a clear message when the renderer is missing, instead
+// of letting the spawn fail with a bare ENOENT.
+const renderer = join(repoDir, "draw_poster.py");
+if (!existsSync(renderer)) {
+  console.error(`poster renderer not found: ${renderer}`);
+  process.exit(1);
+}
+
 // The renderer reads MAKEFUN_OUTPUT_DIR itself and writes entry.png
 // there. It takes no arguments and creates the directory when missing,
 // so this driver only has to hand the value through unchanged.
-const run = spawnSync("python3", [join(repoDir, "draw_poster.py")], {
+const run = spawnSync("python3", [renderer], {
   cwd: repoDir,
   env: { ...process.env, MAKEFUN_OUTPUT_DIR: destination },
   stdio: "inherit",
